@@ -224,6 +224,22 @@ label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem
 .tool-btn svg { width: 20px; height: 20px; fill: currentColor; }
 .tool-btn[aria-pressed="true"] { background-color: var(--accent-color); color: white; }
 
+.text-tool-controls {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+.text-tool-controls input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    background-color: var(--bg-color);
+    color: var(--fg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 0.875rem;
+}
+
 .brush-mode-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 
 .level-selector { display: flex; gap: 4px; }

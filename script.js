@@ -9,6 +9,58 @@ document.addEventListener('DOMContentLoaded', () => {
         dark: ['#151b23', '#0e4429', '#006d32', '#26a641', '#39d353'],
         arc: ['#00000000', '#004400', '#008800', '#00bb00', '#00ff00'],
     };
+    const PIXEL_FONT = {
+        'A': ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+        'B': ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+        'C': ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+        'D': ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+        'E': ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+        'F': ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+        'G': ['.###.', '#...#', '#....', '#..##', '#...#', '#...#', '.###.'],
+        'H': ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+        'I': ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###'],
+        'J': ['..###', '....#', '....#', '....#', '#...#', '#...#', '.###.'],
+        'K': ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
+        'L': ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+        'M': ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+        'N': ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
+        'O': ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+        'P': ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+        'Q': ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
+        'R': ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+        'S': ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+        'T': ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+        'U': ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+        'V': ['#...#', '#...#', '#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
+        'W': ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+        'X': ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
+        'Y': ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+        'Z': ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+        '0': ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'],
+        '1': ['.#.', '##.', '.#.', '.#.', '.#.', '.#.', '###'],
+        '2': ['.###.', '#...#', '....#', '..##.', '.#...', '#....', '#####'],
+        '3': ['####.', '....#', '....#', '.###.', '....#', '....#', '####.'],
+        '4': ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
+        '5': ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.'],
+        '6': ['.###.', '#....', '#....', '####.', '#...#', '#...#', '.###.'],
+        '7': ['#####', '....#', '...#.', '..#..', '.#...', '.#...', '.#...'],
+        '8': ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
+        '9': ['.###.', '#...#', '#...#', '.####', '....#', '....#', '.###.'],
+        ' ': ['..', '..', '..', '..', '..', '..', '..'],
+        '!': ['#', '#', '#', '#', '#', '.', '#'],
+        '?': ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..'],
+        '.': ['.', '.', '.', '.', '.', '.', '#'],
+        ',': ['..', '..', '..', '..', '..', '.#', '#.'],
+        ':': ['.', '#', '.', '.', '.', '#', '.'],
+        '-': ['...', '...', '...', '###', '...', '...', '...'],
+        '+': ['...', '...', '.#.', '###', '.#.', '...', '...'],
+        '_': ['....', '....', '....', '....', '....', '....', '####'],
+        '/': ['....#', '...#.', '...#.', '..#..', '.#...', '.#...', '#....'],
+        '(': ['.#', '#.', '#.', '#.', '#.', '#.', '.#'],
+        ')': ['#.', '.#', '.#', '.#', '.#', '.#', '#.'],
+        '*': ['...', '#.#', '.#.', '###', '.#.', '#.#', '...'],
+        '=': ['...', '...', '###', '...', '###', '...', '...'],
+    };
 
     // --- DOM ELEMENTS ---
     const $ = (selector) => document.querySelector(selector);
@@ -330,7 +382,7 @@ document.addEventListener('DOMContentLoaded', () => {
             canvas.addEventListener('pointerdown', handlePointerDown);
             canvas.addEventListener('pointermove', handlePointerMove);
             canvas.addEventListener('pointerup', handlePointerUp);
-            canvas.addEventListener('pointerleave', () => { isDrawing = false; selection.active=false; renderAllLayers(); });
+            canvas.addEventListener('pointerleave', () => { isDrawing = false; selection.active = false; textPreview.active = false; renderAllLayers(); });
         });
         
         resizeAndRenderAll();
@@ -407,6 +459,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (index === state.activeLayerIndex && selection.active) {
                 drawSelection(ctx);
             }
+
+            if (index === textPreview.layerIndex && state.currentTool === 'text' && textPreview.active) {
+                drawTextPreview(ctx, textPreview.col);
+            }
         });
     }
 
@@ -463,6 +519,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- DRAWING & TOOLS ---
     let isDrawing = false;
     let selection = { active: false, x1: 0, y1: 0, x2: 0, y2: 0 };
+    let textPreview = { active: false, col: 0, layerIndex: -1 };
     
     function getCellFromCoords(e) {
         const canvas = e.target;
@@ -481,10 +538,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const layerIndex = parseInt(e.target.dataset.layerIndex);
         setActiveLayer(layerIndex);
-        isDrawing = true;
         const pos = getCellFromCoords(e);
         if (!pos) return;
-        
+
+        if (state.currentTool === 'text') {
+            applyTextToGrid($('#text-tool-input').value, pos.c);
+            return;
+        }
+
+        isDrawing = true;
         if (!state.game.active) pushUndoState();
         const undoBtn = $('#undo-btn');
         if(undoBtn) undoBtn.disabled = false;
@@ -502,6 +564,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     
     function handlePointerMove(e) {
+        if (state.currentTool === 'text' && !isDrawing) {
+            if (state.game.active && state.game.currentGame !== 'gol') return;
+            const pos = getCellFromCoords(e);
+            if (pos) {
+                textPreview = {
+                    active: true,
+                    col: pos.c,
+                    layerIndex: parseInt(e.target.dataset.layerIndex)
+                };
+                renderAllLayers();
+            }
+            return;
+        }
+
         if (!isDrawing) return;
         if (state.game.active && state.game.currentGame !== 'gol') return;
 
@@ -580,6 +656,72 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--accent-color');
         ctx.lineWidth = 2;
         ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
+    }
+
+    function getTextPixels(text, startCol = 0) {
+        if (!text) return [];
+        const pixels = [];
+        let cursorCol = startCol;
+        const upper = text.toUpperCase();
+
+        for (let i = 0; i < upper.length; i++) {
+            const ch = upper[i];
+            const glyph = PIXEL_FONT[ch] || PIXEL_FONT[' '];
+            const glyphWidth = glyph[0].length;
+
+            for (let r = 0; r < ROWS; r++) {
+                const rowStr = glyph[r];
+                for (let dc = 0; dc < glyphWidth; dc++) {
+                    if (rowStr[dc] === '#') {
+                        const col = cursorCol + dc;
+                        if (col >= 0 && col < COLS) {
+                            pixels.push({ c: col, r });
+                        }
+                    }
+                }
+            }
+            cursorCol += glyphWidth + 1;
+            if (cursorCol >= COLS) break;
+        }
+        return pixels;
+    }
+
+    function applyTextToGrid(text, startCol = 0) {
+        if (!text) return;
+        const cells = getActiveCells();
+        if (!cells) return;
+        if (!state.game.active) {
+            pushUndoState();
+            const undoBtn = $('#undo-btn');
+            if (undoBtn) undoBtn.disabled = false;
+        }
+
+        const pixels = getTextPixels(text, startCol);
+        for (const { c, r } of pixels) {
+            applyBrush(c, r);
+        }
+
+        if (!state.game.active) {
+            updateTotalContributions();
+            updateFramesUI();
+            saveState();
+        }
+        renderAllLayers();
+    }
+
+    function drawTextPreview(ctx, startCol) {
+        const text = $('#text-tool-input')?.value;
+        if (!text) return;
+        const pixels = getTextPixels(text, startCol);
+        const previewLevel = state.brush.mode === 'level' ? state.brush.level : calculateLevel(state.brush.addN);
+        const previewColor = state.palette[previewLevel] || state.palette[1];
+
+        ctx.save();
+        ctx.globalAlpha = 0.6;
+        for (const { c, r } of pixels) {
+            drawCrispCell(ctx, c * (cellSize + gap), r * (cellSize + gap), cellSize, previewColor, previewLevel);
+        }
+        ctx.restore();
     }
 
     // --- PALETTE ---
@@ -786,6 +928,18 @@ document.addEventListener('DOMContentLoaded', () => {
             if (btn) {
                 state.currentTool = btn.dataset.tool;
                 updateToolUI();
+                if (state.currentTool === 'text') {
+                    setTimeout(() => $('#text-tool-input')?.focus(), 0);
+                }
+            }
+        });
+        $('#text-tool-apply').addEventListener('click', () => {
+            applyTextToGrid($('#text-tool-input').value, 0);
+        });
+        $('#text-tool-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyTextToGrid(e.target.value, 0);
             }
         });
         $$('input[name="brush-mode"]').forEach(radio => radio.addEventListener('change', e => {
@@ -933,7 +1087,16 @@ document.addEventListener('DOMContentLoaded', () => {
         $('#anim-stable-months').checked = state.animation.stableMonths;
     }
 
-    function updateToolUI() { $$('.tool-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === state.currentTool)); }
+    function updateToolUI() {
+        $$('.tool-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === state.currentTool));
+        const textControls = $('#text-tool-controls');
+        if (textControls) {
+            textControls.classList.toggle('hidden', state.currentTool !== 'text');
+        }
+        if (state.currentTool !== 'text') {
+            textPreview.active = false;
+        }
+    }
     function updateBrushUI() {
         $$('.level-btn').forEach(b => b.style.outline = b.dataset.level == state.brush.level ? `2px solid ${getComputedStyle(document.body).getPropertyValue('--accent-color')}` : 'none');
         $('input[name="brush-mode"][value="'+state.brush.mode+'"]').checked = true;
@@ -983,6 +1146,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const keyMap = {
             'p': () => state.currentTool = 'pencil', 'r': () => state.currentTool = 'rect',
             'e': () => state.currentTool = 'eraser', 'i': () => state.currentTool = 'picker',
+            'x': () => { state.currentTool = 'text'; setTimeout(() => $('#text-tool-input')?.focus(), 0); },
             '1': () => state.brush.level = 0, '2': () => state.brush.level = 1,
             '3': () => state.brush.level = 2, '4': () => state.brush.level = 3,
             '5': () => state.brush.level = 4,
