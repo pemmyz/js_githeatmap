@@ -460,8 +460,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 drawSelection(ctx);
             }
 
-            if (index === textPreview.layerIndex && state.currentTool === 'text' && textPreview.active) {
-                drawTextPreview(ctx, textPreview.col);
+            if (state.currentTool === 'text' && textPreview.active && index >= textPreview.layerIndex) {
+                drawTextPreview(ctx, textPreview.col, textPreview.layerIndex, index);
             }
         });
     }
@@ -542,7 +542,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!pos) return;
 
         if (state.currentTool === 'text') {
-            applyTextToGrid($('#text-tool-input').value, pos.c);
+            applyTextToGrid($('#text-tool-input').value, pos.c, layerIndex);
             return;
         }
 
@@ -613,8 +613,8 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAllLayers();
     }
     
-    function applyBrush(c, r) {
-        const cells = getActiveCells();
+    function applyBrush(c, r, layerIndex = state.activeLayerIndex) {
+        const cells = state.frames[state.currentFrameIndex]?.layers[layerIndex]?.cells;
         const cell = cells?.[c]?.[r];
         if (!cell) return;
         if (state.currentTool === 'eraser') {
@@ -658,10 +658,11 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.strokeRect(x - 1, y - 1, w + 2, h + 2);
     }
 
-    function getTextPixels(text, startCol = 0) {
-        if (!text) return [];
+    function getTextPixels(text, startCol = 0, startLayerIndex = 0) {
+        if (!text) return { pixels: [], maxLayerIndex: startLayerIndex };
         const pixels = [];
-        let cursorCol = startCol;
+        let cursorGlobalCol = startLayerIndex * COLS + startCol;
+        let maxLayerIndex = startLayerIndex;
         const upper = text.toUpperCase();
 
         for (let i = 0; i < upper.length; i++) {
@@ -669,36 +670,54 @@ document.addEventListener('DOMContentLoaded', () => {
             const glyph = PIXEL_FONT[ch] || PIXEL_FONT[' '];
             const glyphWidth = glyph[0].length;
 
-            for (let r = 0; r < ROWS; r++) {
-                const rowStr = glyph[r];
-                for (let dc = 0; dc < glyphWidth; dc++) {
-                    if (rowStr[dc] === '#') {
-                        const col = cursorCol + dc;
-                        if (col >= 0 && col < COLS) {
-                            pixels.push({ c: col, r });
+            for (let dc = 0; dc < glyphWidth; dc++) {
+                const globalCol = cursorGlobalCol + dc;
+                const layerIndex = Math.floor(globalCol / COLS);
+                const c = globalCol % COLS;
+
+                for (let r = 0; r < ROWS; r++) {
+                    if (glyph[r][dc] === '#') {
+                        pixels.push({ c, r, layerIndex });
+                        if (layerIndex > maxLayerIndex) {
+                            maxLayerIndex = layerIndex;
                         }
                     }
                 }
             }
-            cursorCol += glyphWidth + 1;
-            if (cursorCol >= COLS) break;
+            cursorGlobalCol += glyphWidth + 1;
         }
-        return pixels;
+        return { pixels, maxLayerIndex };
     }
 
-    function applyTextToGrid(text, startCol = 0) {
+    function applyTextToGrid(text, startCol = 0, startLayerIndex = state.activeLayerIndex) {
         if (!text) return;
-        const cells = getActiveCells();
-        if (!cells) return;
+        const currentFrame = state.frames[state.currentFrameIndex];
+        if (!currentFrame || !currentFrame.layers) return;
+
         if (!state.game.active) {
             pushUndoState();
             const undoBtn = $('#undo-btn');
             if (undoBtn) undoBtn.disabled = false;
         }
 
-        const pixels = getTextPixels(text, startCol);
-        for (const { c, r } of pixels) {
-            applyBrush(c, r);
+        const { pixels, maxLayerIndex } = getTextPixels(text, startCol, startLayerIndex);
+
+        let layersAdded = false;
+        while (currentFrame.layers.length <= maxLayerIndex) {
+            const newLayerCells = generateGridData();
+            state.frames.forEach(frame => {
+                if (!frame.layers) frame.layers = [];
+                frame.layers.push({ cells: JSON.parse(JSON.stringify(newLayerCells)) });
+            });
+            layersAdded = true;
+        }
+
+        for (const { c, r, layerIndex } of pixels) {
+            applyBrush(c, r, layerIndex);
+        }
+
+        if (layersAdded) {
+            rebuildDrawingAreasDOM();
         }
 
         if (!state.game.active) {
@@ -706,20 +725,25 @@ document.addEventListener('DOMContentLoaded', () => {
             updateFramesUI();
             saveState();
         }
-        renderAllLayers();
+
+        if (!layersAdded) {
+            renderAllLayers();
+        }
     }
 
-    function drawTextPreview(ctx, startCol) {
+    function drawTextPreview(ctx, startCol, startLayerIndex, targetLayerIndex) {
         const text = $('#text-tool-input')?.value;
         if (!text) return;
-        const pixels = getTextPixels(text, startCol);
+        const { pixels } = getTextPixels(text, startCol, startLayerIndex);
         const previewLevel = state.brush.mode === 'level' ? state.brush.level : calculateLevel(state.brush.addN);
         const previewColor = state.palette[previewLevel] || state.palette[1];
 
         ctx.save();
         ctx.globalAlpha = 0.6;
-        for (const { c, r } of pixels) {
-            drawCrispCell(ctx, c * (cellSize + gap), r * (cellSize + gap), cellSize, previewColor, previewLevel);
+        for (const { c, r, layerIndex } of pixels) {
+            if (layerIndex === targetLayerIndex) {
+                drawCrispCell(ctx, c * (cellSize + gap), r * (cellSize + gap), cellSize, previewColor, previewLevel);
+            }
         }
         ctx.restore();
     }
@@ -934,12 +958,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
         $('#text-tool-apply').addEventListener('click', () => {
-            applyTextToGrid($('#text-tool-input').value, 0);
+            applyTextToGrid($('#text-tool-input').value, 0, state.activeLayerIndex);
         });
         $('#text-tool-input').addEventListener('keydown', e => {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                applyTextToGrid(e.target.value, 0);
+                applyTextToGrid(e.target.value, 0, state.activeLayerIndex);
             }
         });
         $$('input[name="brush-mode"]').forEach(radio => radio.addEventListener('change', e => {
