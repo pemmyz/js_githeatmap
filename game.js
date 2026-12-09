@@ -17,12 +17,20 @@ const SHAPE_KEYS = Object.keys(SHAPES);
 // --- EXISTING GAME: Block Auto ---
 // A single player-controlled block dodges incoming Tetris-shaped obstacles.
 class BlockAutoGame {
-    constructor(difficulty, palette, initialGrid = null) {
+    constructor(difficulty, palette, initialGrid = null, numLayers = 1) {
         this.difficulty = difficulty;
         this.palette = palette;
+        this.numLayers = numLayers;
         // The 'initialGrid' allows for the seamless mode where drawings become static obstacles.
         this.staticGrid = initialGrid ? initialGrid.map(col => col.map(cell => (cell && cell.count > 0) ? cell.level : 0)) : null;
         this.reset();
+    }
+
+    setNumLayers(numLayers) {
+        this.numLayers = Math.max(1, numLayers);
+        if (this.player) {
+            this.player.row = Math.min(this.player.row, GAME_ROWS * this.numLayers - 1);
+        }
     }
 
     reset() {
@@ -47,8 +55,9 @@ class BlockAutoGame {
             shape = shape[0].map((_, colIndex) => shape.map(row => row[colIndex]).reverse());
         }
 
+        const totalRows = GAME_ROWS * this.numLayers;
         const shapeHeight = shape.length;
-        const row = Math.floor(Math.random() * (GAME_ROWS - shapeHeight + 1));
+        const row = Math.floor(Math.random() * (totalRows - shapeHeight + 1));
         const col = GAME_COLS; 
         const dx = -1;
 
@@ -57,9 +66,10 @@ class BlockAutoGame {
 
     update(deltaTime, keysPressed) {
         if (this.gameOver) return;
+        const totalRows = GAME_ROWS * this.numLayers;
         
         if (keysPressed['w'] || keysPressed['arrowup']) this.player.row = Math.max(0, this.player.row - 1);
-        if (keysPressed['s'] || keysPressed['arrowdown']) this.player.row = Math.min(GAME_ROWS - 1, this.player.row + 1);
+        if (keysPressed['s'] || keysPressed['arrowdown']) this.player.row = Math.min(totalRows - 1, this.player.row + 1);
         if (keysPressed['a'] || keysPressed['arrowleft']) this.player.col = Math.max(0, this.player.col - 1);
         if (keysPressed['d'] || keysPressed['arrowright']) this.player.col = Math.min(GAME_COLS - 1, this.player.col + 1);
         
@@ -87,7 +97,7 @@ class BlockAutoGame {
     }
 
     checkCollision() {
-        if (this.staticGrid && this.staticGrid[this.player.col][this.player.row] !== 0) {
+        if (this.staticGrid && this.player.row < GAME_ROWS && this.staticGrid[this.player.col][this.player.row] !== 0) {
             return true;
         }
 
@@ -107,13 +117,12 @@ class BlockAutoGame {
         return false;
     }
 
-    render(ctx, cellSize, gap, drawCellFn, layerIndex) {
-        // Block Auto currently only runs on the active layer or top layer concept
-        // If we are passed a layerIndex other than 0 (or active), we might choose not to render
-        // But typically this game is single-layer. 
-        
-        // Draw static grid if it exists
-        if (this.staticGrid) {
+    render(ctx, cellSize, gap, drawCellFn, layerIndex = 0) {
+        const rowStart = layerIndex * GAME_ROWS;
+        const rowEnd = rowStart + GAME_ROWS;
+
+        // Draw static grid if it exists (on layer 0)
+        if (this.staticGrid && layerIndex === 0) {
             for (let c = 0; c < GAME_COLS; c++) {
                 for (let r = 0; r < GAME_ROWS; r++) {
                     const level = this.staticGrid[c][r];
@@ -131,15 +140,21 @@ class BlockAutoGame {
                     if (value !== 0) {
                         const gridX = Math.floor(obs.col + c);
                         const gridY = obs.row + r;
-                        drawCellFn(ctx, gridX * (cellSize + gap), gridY * (cellSize + gap), cellSize, this.palette[obs.colorIndex], obs.colorIndex);
+                        if (gridY >= rowStart && gridY < rowEnd) {
+                            const localY = gridY - rowStart;
+                            drawCellFn(ctx, gridX * (cellSize + gap), localY * (cellSize + gap), cellSize, this.palette[obs.colorIndex], obs.colorIndex);
+                        }
                     }
                 });
             });
         });
 
         // Draw player
-        const playerLevel = 4;
-        drawCellFn(ctx, this.player.col * (cellSize + gap), this.player.row * (cellSize + gap), cellSize, this.palette[playerLevel], playerLevel);
+        if (this.player.row >= rowStart && this.player.row < rowEnd) {
+            const localPlayerY = this.player.row - rowStart;
+            const playerLevel = 4;
+            drawCellFn(ctx, this.player.col * (cellSize + gap), localPlayerY * (cellSize + gap), cellSize, this.palette[playerLevel], playerLevel);
+        }
     }
 }
 
@@ -251,13 +266,33 @@ class GameOfLife {
 
 // --- EXISTING GAME: Sideways Tetris ---
 class SidewaysTetris {
-    constructor(palette) {
+    constructor(palette, numLayers = 1) {
         this.palette = palette;
+        this.numLayers = numLayers;
         this.reset();
     }
 
+    get totalRows() {
+        return GAME_ROWS * this.numLayers;
+    }
+
+    setNumLayers(numLayers) {
+        const newLayers = Math.max(1, numLayers);
+        const newTotalRows = GAME_ROWS * newLayers;
+        while (this.grid.length < newTotalRows) {
+            this.grid.push(Array(GAME_COLS).fill(0));
+        }
+        if (this.grid.length > newTotalRows) {
+            this.grid.length = newTotalRows;
+        }
+        this.numLayers = newLayers;
+        if (this.piece && this.piece.row + this.piece.shape.length > newTotalRows) {
+            this.piece.row = Math.max(0, newTotalRows - this.piece.shape.length);
+        }
+    }
+
     reset() {
-        this.grid = Array.from({ length: GAME_ROWS }, () => Array(GAME_COLS).fill(0));
+        this.grid = Array.from({ length: this.totalRows }, () => Array(GAME_COLS).fill(0));
         this.score = 0;
         this.gameOver = false;
         this.dropCounter = 0;
@@ -274,7 +309,7 @@ class SidewaysTetris {
         const colorIndex = Math.floor(Math.random() * 4) + 1;
         this.piece = {
             shape: shape, colorIndex: colorIndex,
-            row: Math.floor(GAME_ROWS / 2) - Math.floor(shape.length / 2),
+            row: Math.floor(this.totalRows / 2) - Math.floor(shape.length / 2),
             col: 0
         };
         if (this.checkCollision(this.piece, 0, 0)) {
@@ -304,13 +339,16 @@ class SidewaysTetris {
         }
     }
     
-    render(ctx, cellSize, gap, drawCellFn, layerIndex) {
-        // Tetris typically single layer
-        for (let r = 0; r < GAME_ROWS; r++) {
+    render(ctx, cellSize, gap, drawCellFn, layerIndex = 0) {
+        const rowStart = layerIndex * GAME_ROWS;
+        const rowEnd = rowStart + GAME_ROWS;
+
+        for (let r = rowStart; r < rowEnd; r++) {
+            const localR = r - rowStart;
             for (let c = 0; c < GAME_COLS; c++) {
-                const level = this.grid[r][c];
+                const level = this.grid[r]?.[c] || 0;
                 if (level !== 0) {
-                    drawCellFn(ctx, c * (cellSize + gap), r * (cellSize + gap), cellSize, this.palette[level], level);
+                    drawCellFn(ctx, c * (cellSize + gap), localR * (cellSize + gap), cellSize, this.palette[level], level);
                 }
             }
         }
@@ -321,7 +359,10 @@ class SidewaysTetris {
                     if (value !== 0) {
                         const gridX = this.piece.col + c;
                         const gridY = this.piece.row + r;
-                        drawCellFn(ctx, gridX * (cellSize + gap), gridY * (cellSize + gap), cellSize, this.palette[level], level);
+                        if (gridY >= rowStart && gridY < rowEnd) {
+                            const localY = gridY - rowStart;
+                            drawCellFn(ctx, gridX * (cellSize + gap), localY * (cellSize + gap), cellSize, this.palette[level], level);
+                        }
                     }
                 });
             });
@@ -349,14 +390,14 @@ class SidewaysTetris {
         }
     }
 
-    checkCollision(piece, rowOffset, colOffset) { for (let r = 0; r < piece.shape.length; r++) { for (let c = 0; c < piece.shape[r].length; c++) { if (piece.shape[r][c] !== 0) { const newRow = piece.row + r + rowOffset; const newCol = piece.col + c + colOffset; if (newRow < 0 || newRow >= GAME_ROWS || newCol >= GAME_COLS || newCol < 0) return true; if (this.grid[newRow] && this.grid[newRow][newCol] !== 0) return true; } } } return false; }
-    mergePiece() { this.piece.shape.forEach((row, r) => { row.forEach((value, c) => { if (value !== 0) { const gridRow = this.piece.row + r; const gridCol = this.piece.col + c; if (gridRow >= 0 && gridRow < GAME_ROWS && gridCol >= 0 && gridCol < GAME_COLS) this.grid[gridRow][gridCol] = this.piece.colorIndex; } }); }); }
+    checkCollision(piece, rowOffset, colOffset) { for (let r = 0; r < piece.shape.length; r++) { for (let c = 0; c < piece.shape[r].length; c++) { if (piece.shape[r][c] !== 0) { const newRow = piece.row + r + rowOffset; const newCol = piece.col + c + colOffset; if (newRow < 0 || newRow >= this.totalRows || newCol >= GAME_COLS || newCol < 0) return true; if (this.grid[newRow] && this.grid[newRow][newCol] !== 0) return true; } } } return false; }
+    mergePiece() { this.piece.shape.forEach((row, r) => { row.forEach((value, c) => { if (value !== 0) { const gridRow = this.piece.row + r; const gridCol = this.piece.col + c; if (gridRow >= 0 && gridRow < this.totalRows && gridCol >= 0 && gridCol < GAME_COLS) this.grid[gridRow][gridCol] = this.piece.colorIndex; } }); }); }
     
     clearColumns() {
         let fullColumnsIndices = [];
         for (let c = 0; c < GAME_COLS; c++) {
             let isFull = true;
-            for (let r = 0; r < GAME_ROWS; r++) { if (this.grid[r][c] === 0) { isFull = false; break; } }
+            for (let r = 0; r < this.totalRows; r++) { if (this.grid[r][c] === 0) { isFull = false; break; } }
             if (isFull) fullColumnsIndices.push(c);
         }
 
@@ -364,10 +405,10 @@ class SidewaysTetris {
         if (columnsCleared > 0) {
             for (let i = columnsCleared - 1; i >= 0; i--) {
                 const colIndex = fullColumnsIndices[i];
-                for (let r = 0; r < GAME_ROWS; r++) { this.grid[r].splice(colIndex, 1); }
+                for (let r = 0; r < this.totalRows; r++) { this.grid[r].splice(colIndex, 1); }
             }
             for (let i = 0; i < columnsCleared; i++) {
-                for (let r = 0; r < GAME_ROWS; r++) { this.grid[r].unshift(0); }
+                for (let r = 0; r < this.totalRows; r++) { this.grid[r].unshift(0); }
             }
             const points = [0, 40, 100, 300, 1200];
             this.score += points[columnsCleared] || points[4];
@@ -384,6 +425,16 @@ class SnakeGame {
         this.palette = palette;
         this.numLayers = numLayers;
         this.reset();
+    }
+
+    setNumLayers(numLayers) {
+        this.numLayers = Math.max(1, numLayers);
+        this.snake.forEach(part => {
+            if (part.layer >= this.numLayers) part.layer = this.numLayers - 1;
+        });
+        if (this.food && this.food.layer >= this.numLayers) {
+            this.placeFood();
+        }
     }
 
     reset() {

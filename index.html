@@ -141,9 +141,10 @@
                         <option value="snake">Snake</option>
                     </select>
                     <label title="Use the current drawing as a starting point for the game. For GoL, it's the seed. For Block Auto, it becomes static obstacles.">
-                        <input type="checkbox" id="game-combined-mode"> Seamless
+                        <input type="checkbox" id="game-combined-mode" checked> Seamless
                     </label>
                     <label>Difficulty: <input type="range" id="game-difficulty" min="1" max="10" value="3"></label>
+                    <button id="game-expand-grid" title="Add another full heatmap grid seamlessly below the current one">+ Expand Grid</button>
                     <button id="game-pause">Pause</button>
                     <button id="game-reset">Reset</button>
                 </div>

@@ -131,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
             score: 0,
             difficulty: 3,
             currentGame: 'block-auto', // Default game
-            combinedMode: false,
+            combinedMode: true,
         },
     };
 
@@ -274,7 +274,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (parsed.imageLegend) parsed.imageLegend.img = null;
                 state = { ...defaultState, ...parsed };
                 state.animation = { ...defaultState.animation, ...parsed.animation };
-                state.game = { ...defaultState.game, ...parsed.game };
+                state.game = {
+                    ...defaultState.game,
+                    ...parsed.game,
+                    active: false,
+                    combinedMode: parsed.game?.hasCustomCombinedMode ? parsed.game.combinedMode : true,
+                };
                 state.frames = state.frames || [];
                 state.currentFrameIndex = Math.min(state.currentFrameIndex, state.frames.length - 1);
                 state.activeLayerIndex = state.activeLayerIndex || 0;
@@ -451,7 +456,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Game of Life renders via drawGrid (data manipulation)
                 // Other games render explicitly on top of the grid
                 if (state.game.currentGame !== 'gol') {
-                    // Pass current layer index so games like Snake know what to draw where
+                    // Pass current layer index so games know what to draw on each grid
                     activeGames[0].render(ctx, cellSize, gap, drawCrispCell, index);
                 }
             }
@@ -762,27 +767,22 @@ document.addEventListener('DOMContentLoaded', () => {
     function addLayer() {
         if (state.game.active) {
             const gameFrame = state.frames[0];
-            
-            if (state.game.currentGame === 'gol') {
-                if (gameFrame && gameFrame.layers) {
-                    const newLayerCells = generateGridData();
-                    gameFrame.layers.push({ cells: newLayerCells });
-                    state.activeLayerIndex = gameFrame.layers.length - 1;
-                    rebuildDrawingAreasDOM();
+            if (!gameFrame || !gameFrame.layers) return;
+
+            const newLayerCells = generateGridData();
+            gameFrame.layers.push({ cells: newLayerCells });
+            state.activeLayerIndex = gameFrame.layers.length - 1;
+
+            if (activeGames.length > 0) {
+                const game = activeGames[0];
+                if (typeof game.setNumLayers === 'function') {
+                    game.setNumLayers(gameFrame.layers.length);
+                } else if (state.game.currentGame === 'snake') {
+                    game.numLayers = gameFrame.layers.length;
                 }
-            } else if (state.game.currentGame === 'snake') {
-                // Add new layer for Snake
-                const newLayerCells = generateGridData();
-                gameFrame.layers.push({ cells: newLayerCells });
-                
-                // Update the existing Snake instance
-                if (activeGames.length > 0) {
-                    activeGames[0].numLayers = gameFrame.layers.length;
-                }
-                
-                state.activeLayerIndex = gameFrame.layers.length - 1;
-                rebuildDrawingAreasDOM();
             }
+
+            rebuildDrawingAreasDOM();
             return;
         }
 
@@ -800,36 +800,33 @@ document.addEventListener('DOMContentLoaded', () => {
     function deleteLayer(layerIndex) {
         if (state.game.active) {
             const gameFrame = state.frames[0];
-            
-            // Allow deletion in both GoL and Snake modes
-            if (state.game.currentGame === 'gol' || state.game.currentGame === 'snake') {
-                if (gameFrame.layers.length <= 1) {
-                    alert("Cannot delete the last game area.");
-                    return;
-                }
-                gameFrame.layers.splice(layerIndex, 1);
-                
-                // Update Snake instance if active
-                if (state.game.currentGame === 'snake' && activeGames.length > 0) {
-                    const game = activeGames[0];
+            if (!gameFrame || !gameFrame.layers) return;
+
+            if (gameFrame.layers.length <= 1) {
+                alert("Cannot delete the last game area.");
+                return;
+            }
+            gameFrame.layers.splice(layerIndex, 1);
+
+            if (activeGames.length > 0) {
+                const game = activeGames[0];
+                if (typeof game.setNumLayers === 'function') {
+                    game.setNumLayers(gameFrame.layers.length);
+                } else if (state.game.currentGame === 'snake') {
                     game.numLayers = gameFrame.layers.length;
-                    
-                    // Simple safety check: if snake parts were on the deleted layer (or higher), clamp them
                     game.snake.forEach(part => {
                         if (part.layer >= game.numLayers) part.layer = game.numLayers - 1;
                     });
-                    
-                    // Check food
                     if (game.food && game.food.layer >= game.numLayers) {
                         game.placeFood();
                     }
                 }
-
-                if (state.activeLayerIndex >= layerIndex) {
-                    state.activeLayerIndex = Math.max(0, state.activeLayerIndex - 1);
-                }
-                rebuildDrawingAreasDOM();
             }
+
+            if (state.activeLayerIndex >= layerIndex) {
+                state.activeLayerIndex = Math.max(0, state.activeLayerIndex - 1);
+            }
+            rebuildDrawingAreasDOM();
             return;
         }
 
@@ -1064,6 +1061,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         
         // Game Controls
+        $('#game-expand-grid').addEventListener('click', addLayer);
         $('#game-pause').addEventListener('click', () => { if (state.game.active) { state.game.paused = !state.game.paused; updateGameUI(); }});
         $('#game-reset').addEventListener('click', () => {
              if (state.game.active) {
@@ -1084,6 +1082,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         $('#game-combined-mode').addEventListener('change', e => {
             state.game.combinedMode = e.target.checked;
+            state.game.hasCustomCombinedMode = true;
             if (state.game.active) {
                 alert("Game will restart to apply seamless mode.");
                 startGame();
@@ -1333,8 +1332,8 @@ function applyTheme(theme) {
 
             section.style.opacity = shouldBeDisabled ? '0.5' : '1';
             section.querySelectorAll('button, input, select').forEach(el => {
-                // Special handling for GoL's and Snake's "Add Draw Area" button
-                if (el.id === 'add-layer-btn' && state.game.active && (state.game.currentGame === 'gol' || state.game.currentGame === 'snake')) {
+                // Allow Add Draw Area button for all games when game mode is active
+                if (el.id === 'add-layer-btn' && state.game.active) {
                     el.disabled = false;
                 } else {
                     el.disabled = shouldBeDisabled;
@@ -1363,9 +1362,16 @@ function applyTheme(theme) {
             if (backupLayer) initialGrid = backupLayer.cells;
         }
     
-        if (state.game.currentGame === 'gol' && initialGrid) {
-            state.frames[0].layers[0].cells = JSON.parse(JSON.stringify(initialGrid));
+        if (state.game.currentGame === 'gol') {
+            if (initialGrid) {
+                state.frames[0].layers[0].cells = JSON.parse(JSON.stringify(initialGrid));
+            } else {
+                state.frames[0].layers.forEach(layer => { layer.cells = generateGridData(); });
+            }
             rebuildDrawingAreasDOM();
+        } else {
+            state.frames[0].layers.forEach(layer => { layer.cells = generateGridData(); });
+            renderAllLayers();
         }
     
         const gameFrame = state.frames[0];
@@ -1375,23 +1381,17 @@ function applyTheme(theme) {
             // Create ONE GoL instance that manages ALL layers
             activeGames.push(new GameOfLife(difficulty, palette));
             totalContributionsContainer.innerHTML = `Generation: <span id="game-score">0</span>`;
-            addLayerBtn.disabled = false;
         } else {
             let gameInstance = null;
             switch(state.game.currentGame) {
-                case 'block-auto': gameInstance = new BlockAutoGame(difficulty, palette, initialGrid); break;
-                case 'tetris': gameInstance = new SidewaysTetris(palette); break;
+                case 'block-auto': gameInstance = new BlockAutoGame(difficulty, palette, initialGrid, numLayers); break;
+                case 'tetris': gameInstance = new SidewaysTetris(palette, numLayers); break;
                 case 'snake': gameInstance = new SnakeGame(difficulty, palette, numLayers); break;
             }
             if (gameInstance) activeGames.push(gameInstance);
             totalContributionsContainer.innerHTML = `Score: <span id="game-score">0</span>`;
-            
-            if (state.game.currentGame === 'snake') {
-                addLayerBtn.disabled = false;
-            } else {
-                addLayerBtn.disabled = true;
-            }
         }
+        addLayerBtn.disabled = false;
     
         activeGames.forEach(game => game.reset());
         $('#game-score').textContent = '0';

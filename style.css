@@ -104,6 +104,53 @@ aside {
     gap: 4px; /* Should match the gap size used in JS drawing */
 }
 
+#main-content.game-seamless #drawing-area-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+#main-content.game-seamless .heatmap-instance {
+    padding: 0 10px;
+    border-width: 0 2px;
+    border-radius: 0;
+}
+
+#main-content.game-seamless .heatmap-instance:first-child {
+    padding-top: 10px;
+    border-top-width: 2px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+}
+
+#main-content.game-seamless .heatmap-instance:last-child {
+    padding-bottom: 10px;
+    border-bottom-width: 2px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+}
+
+#main-content.game-seamless .heatmap-instance:not(:first-child) {
+    padding-top: 4px; /* Matches GAP_SIZE = 4px between rows */
+}
+
+#main-content.game-seamless .heatmap-instance:not(:first-child) .heatmap-container {
+    padding-top: 0;
+}
+
+#main-content.game-seamless .heatmap-instance:not(:first-child) .heatmap-labels-top {
+    display: none;
+}
+
+#main-content.game-seamless .heatmap-instance:not(:first-child) .heatmap-labels-left {
+    top: 0;
+}
+
+#main-content.game-seamless .heatmap-instance:not(:first-child) .close-layer-btn {
+    top: 4px;
+    right: 4px;
+}
+
 /* --- Styles for individual drawing areas (layers) --- */
 .heatmap-instance {
     position: relative;
@@ -150,6 +197,7 @@ aside {
 }
 
 .heatmap-canvas { 
+    display: block;
     cursor: crosshair;
     touch-action: none;
 }
