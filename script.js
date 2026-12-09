@@ -130,6 +130,7 @@ document.addEventListener('DOMContentLoaded', () => {
             paused: false,
             score: 0,
             difficulty: 3,
+            golSpeed: 5,
             currentGame: 'block-auto', // Default game
             combinedMode: true,
         },
@@ -1092,10 +1093,23 @@ document.addEventListener('DOMContentLoaded', () => {
             state.game.difficulty = parseInt(e.target.value);
             activeGames.forEach(game => {
                 game.difficulty = state.game.difficulty;
-                if (game.stepInterval !== undefined) { // GoL
-                     game.stepInterval = Math.max(50, 500 - state.game.difficulty * 40);
-                }
             });
+        });
+        $('#gol-speed').addEventListener('input', e => {
+            const speed = parseInt(e.target.value);
+            state.game.golSpeed = speed;
+            $('#gol-speed-display').textContent = speed >= 31 ? 'Unlimited' : `${speed}/s`;
+            if (state.game.active && state.game.currentGame === 'gol' && activeGames[0]) {
+                activeGames[0].setSpeed(speed);
+            }
+        });
+        $('#gol-randomize').addEventListener('click', () => {
+            if (state.game.active && state.game.currentGame === 'gol' && activeGames[0]) {
+                activeGames[0].seedRandom(state.frames[0].layers);
+                activeGames[0].reset();
+                $('#game-score').textContent = '0';
+                renderAllLayers();
+            }
         });
         
         document.addEventListener('keydown', handleKeyDown);
@@ -1345,6 +1359,15 @@ function applyTheme(theme) {
     function updateGameUI() {
         const pauseBtn = $('#game-pause');
         if (pauseBtn) pauseBtn.textContent = state.game.paused ? 'Resume' : 'Pause';
+
+        const isGol = state.game.currentGame === 'gol';
+        $('#game-difficulty-label').classList.toggle('hidden', isGol);
+        $('#gol-speed-label').classList.toggle('hidden', !isGol);
+        $('#gol-randomize').classList.toggle('hidden', !isGol);
+
+        const speed = state.game.golSpeed || 5;
+        $('#gol-speed').value = speed;
+        $('#gol-speed-display').textContent = speed >= 31 ? 'Unlimited' : `${speed}/s`;
     }
     
     function startGame() {
@@ -1362,26 +1385,26 @@ function applyTheme(theme) {
             if (backupLayer) initialGrid = backupLayer.cells;
         }
     
-        if (state.game.currentGame === 'gol') {
-            if (initialGrid) {
-                state.frames[0].layers[0].cells = JSON.parse(JSON.stringify(initialGrid));
-            } else {
-                state.frames[0].layers.forEach(layer => { layer.cells = generateGridData(); });
-            }
-            rebuildDrawingAreasDOM();
-        } else {
-            state.frames[0].layers.forEach(layer => { layer.cells = generateGridData(); });
-            renderAllLayers();
-        }
-    
         const gameFrame = state.frames[0];
         const numLayers = gameFrame.layers.length;
     
         if (state.game.currentGame === 'gol') {
-            // Create ONE GoL instance that manages ALL layers
-            activeGames.push(new GameOfLife(difficulty, palette));
+            const gol = new GameOfLife(state.game.golSpeed || 5, palette);
+            const hasLiveCells = initialGrid && initialGrid.some(col => col.some(cell => cell && cell.count > 0));
+            if (hasLiveCells) {
+                state.frames[0].layers.forEach((layer, idx) => {
+                    layer.cells = idx === 0 ? JSON.parse(JSON.stringify(initialGrid)) : generateGridData();
+                });
+            } else {
+                state.frames[0].layers.forEach(layer => { layer.cells = generateGridData(); });
+                gol.seedRandom(state.frames[0].layers);
+            }
+            rebuildDrawingAreasDOM();
+            activeGames.push(gol);
             totalContributionsContainer.innerHTML = `Generation: <span id="game-score">0</span>`;
         } else {
+            state.frames[0].layers.forEach(layer => { layer.cells = generateGridData(); });
+            renderAllLayers();
             let gameInstance = null;
             switch(state.game.currentGame) {
                 case 'block-auto': gameInstance = new BlockAutoGame(difficulty, palette, initialGrid, numLayers); break;
@@ -1395,6 +1418,7 @@ function applyTheme(theme) {
     
         activeGames.forEach(game => game.reset());
         $('#game-score').textContent = '0';
+        updateGameUI();
     }
     
     function toggleGameMode() {
@@ -1408,6 +1432,7 @@ function applyTheme(theme) {
             $('#game-select').value = state.game.currentGame;
             $('#game-combined-mode').checked = state.game.combinedMode;
             $('#game-difficulty').value = state.game.difficulty;
+            $('#gol-speed').value = state.game.golSpeed || 5;
 
             editorFramesBackup = JSON.parse(JSON.stringify(state.frames));
             editorFrameIndexBackup = state.currentFrameIndex;

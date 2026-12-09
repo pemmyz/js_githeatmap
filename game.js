@@ -162,13 +162,42 @@ class BlockAutoGame {
 // --- MODIFIED GAME: Conway's Game of Life ---
 // Evolves the user's drawing based on the rules of GoL. Supports multiple linked layers.
 class GameOfLife {
-    constructor(difficulty, palette) {
+    constructor(speed, palette) {
         this.palette = palette;
-        this.difficulty = difficulty;
-        this.stepInterval = Math.max(50, 500 - this.difficulty * 40);
+        this.setSpeed(speed);
         this.timer = 0;
         this.score = 0;
         this.gameOver = false;
+    }
+
+    setSpeed(speed) {
+        this.speed = speed;
+        // Speed >= 31 means unlimited (0ms delay, updates every animation frame)
+        this.stepInterval = speed >= 31 ? 0 : Math.round(1000 / Math.max(1, speed));
+    }
+
+    reset() {
+        this.timer = 0;
+        this.score = 0;
+        this.gameOver = false;
+    }
+
+    seedRandom(layers, density = 0.28) {
+        layers.forEach(layer => {
+            for (let c = 0; c < GAME_COLS; c++) {
+                for (let r = 0; r < GAME_ROWS; r++) {
+                    const cell = layer.cells[c]?.[r];
+                    if (!cell) continue;
+                    if (Math.random() < density) {
+                        cell.count = 1;
+                        cell.level = 1;
+                    } else {
+                        cell.count = 0;
+                        cell.level = 0;
+                    }
+                }
+            }
+        });
     }
 
     // Helper to check neighbor state, handling seamless vertical connections between layers
@@ -192,10 +221,14 @@ class GameOfLife {
     }
 
     update(deltaTime, layers) {
-        this.timer += deltaTime;
-        if (this.timer < this.stepInterval) return;
-        
-        this.timer = 0;
+        if (this.stepInterval > 0) {
+            this.timer += deltaTime;
+            if (this.timer < this.stepInterval) return;
+            this.timer %= this.stepInterval;
+        } else {
+            this.timer = 0;
+        }
+
         this.score++;
 
         // 1. Snapshot current state across ALL layers

@@ -143,7 +143,9 @@
                     <label title="Use the current drawing as a starting point for the game. For GoL, it's the seed. For Block Auto, it becomes static obstacles.">
                         <input type="checkbox" id="game-combined-mode" checked> Seamless
                     </label>
-                    <label>Difficulty: <input type="range" id="game-difficulty" min="1" max="10" value="3"></label>
+                    <label id="game-difficulty-label">Difficulty: <input type="range" id="game-difficulty" min="1" max="10" value="3"></label>
+                    <label id="gol-speed-label" class="hidden">Speed: <input type="range" id="gol-speed" min="1" max="31" value="5"> <span id="gol-speed-display">5/s</span></label>
+                    <button id="gol-randomize" class="hidden" title="Seed a random distribution of cells for a new Game of Life start">🎲 Randomize</button>
                     <button id="game-expand-grid" title="Add another full heatmap grid seamlessly below the current one">+ Expand Grid</button>
                     <button id="game-pause">Pause</button>
                     <button id="game-reset">Reset</button>

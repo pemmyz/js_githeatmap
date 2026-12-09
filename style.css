@@ -428,6 +428,11 @@ label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.875rem
 }
 .game-hud-item { font-weight: bold; }
 .game-controls, .game-options { display: flex; align-items: center; gap: 12px; }
+#gol-speed-display {
+    min-width: 4.5em;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-color);
+}
 
 /* --- Modal Styles --- */
 #modal-backdrop {
