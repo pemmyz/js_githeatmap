@@ -31,10 +31,27 @@
                     <button class="tool-btn" data-tool="eraser" aria-pressed="false" title="Eraser (E)"><svg viewBox="0 0 24 24"><path d="M16.24,3.56L21.19,8.5C21.58,8.9 21.58,9.5 21.19,9.9L12.44,18.65C12.05,19.04 11.41,19.04 11.03,18.65L2.81,10.44C2.42,10.05 2.42,9.41 2.81,9.03L7.76,4.06C8.15,3.67 8.79,3.67 9.17,4.06L11.74,6.63L15.5,2.88C15.88,2.5 16.5,2.5 16.89,2.88L17.56,3.56H16.24M9.88,5.47L4.22,11.12L11.74,18.65L17.4,13L9.88,5.47Z" /></svg></button>
                     <button class="tool-btn" data-tool="picker" aria-pressed="false" title="Picker (I)"><svg viewBox="0 0 24 24"><path d="M19.35,11.6L17.88,10.13C17.96,9.44 18,8.73 18,8C18,4.69 15.31,2 12,2C8.69,2 6,4.69 6,8C6,11.31 8.69,14 12,14C12.73,14 13.44,13.96 14.13,13.88L15.6,15.35L12,19V22H15L21.22,15.78C21.66,15.34 21.66,14.63 21.22,14.19L19.35,11.6M12,12C9.79,12 8,10.21 8,8C8,5.79 9.79,4 12,4C14.21,4 16,5.79 16,8C16,10.21 14.21,12 12,12Z" /></svg></button>
                     <button class="tool-btn" data-tool="text" aria-pressed="false" title="Text (X)"><svg viewBox="0 0 24 24"><path d="M5,4V7H10.5V19H13.5V7H19V4H5Z" /></svg></button>
+                    <button class="tool-btn" data-tool="select" aria-pressed="false" title="Select / Paste (S)"><svg viewBox="0 0 24 24"><path d="M3,3H6V5H5V6H3V3M8,3H11V5H8V3M13,3H16V5H13V3M18,3H21V6H19V5H18V3M3,8H5V11H3V8M19,8H21V11H19V8M3,13H5V16H3V13M3,18H5V19H6V21H3V18M8,19H11V21H8V19M14,13L21,15.5L17.8,17L19.8,20.5L18.1,21.5L16.1,18L13.5,20L14,13Z" /></svg></button>
                 </div>
                 <div id="text-tool-controls" class="text-tool-controls hidden">
-                    <input type="text" id="text-tool-input" placeholder="Type text..." aria-label="Text to write on grid">
-                    <button id="text-tool-apply" title="Write text to grid (or click canvas to place)">Write</button>
+                    <div class="text-input-row">
+                        <input type="text" id="text-tool-input" placeholder="Type text or pick symbols..." aria-label="Text to write on grid">
+                        <button id="text-symbols-toggle" type="button" title="Browse characters, symbols & emojis" aria-expanded="false">☺ ▾</button>
+                    </div>
+                    <div id="text-symbols-dropdown" class="symbols-dropdown hidden" role="menu" aria-label="Characters, Symbols, and Emojis"></div>
+                    <div class="text-action-buttons">
+                        <button id="text-tool-apply" type="button" title="Instantly place text onto the heatmap">Apply Text</button>
+                        <button id="text-tool-copy-paste" type="button" title="Copy generated text so you can paste it anywhere on the heatmap">Copy &amp; Paste Text</button>
+                    </div>
+                </div>
+                <div id="select-tool-controls" class="select-tool-controls hidden">
+                    <div id="select-status-text" class="select-status-text">Drag to select an area, or use Copy &amp; Paste Text.</div>
+                    <div class="select-action-buttons">
+                        <button id="select-copy-btn" type="button" title="Copy selected area (Ctrl+C)" disabled>Copy Area</button>
+                        <button id="select-clear-btn" type="button" title="Clear selected cells" disabled>Clear Area</button>
+                        <button id="select-paste-toggle-btn" type="button" title="Toggle paste mode (Ctrl+V)" class="hidden">Paste Mode</button>
+                        <button id="select-deselect-btn" type="button" title="Clear selection / exit paste mode (Esc)" class="hidden">Done</button>
+                    </div>
                 </div>
             </section>
             
@@ -228,7 +245,7 @@
     </main>
 
     <footer>
-        <p>Shortcuts: [1-5] Levels | [P] Pencil | [R] Rect | [E] Eraser | [I] Picker | [X] Text | [A] Add/Set | [G] Grid | [T] Game | [V] Theme | [H] Help | [Ctrl+Z] Undo | [Ctrl+Y] Redo</p>
+        <p>Shortcuts: [1-5] Levels | [P] Pencil | [R] Rect | [E] Eraser | [I] Picker | [X] Text | [S] Select | [A] Add/Set | [G] Grid | [T] Game | [V] Theme | [H] Help | [Ctrl+Z] Undo | [Ctrl+Y] Redo</p>
     </footer>
 
     <div id="modal-backdrop" class="hidden"></div>
@@ -323,6 +340,11 @@
     <script src="gif.js"></script>
     <script src="webp.js"></script>
     <script src="game.js"></script>
+    <script src="state.js"></script>
+    <script src="font.js"></script>
+    <script src="renderer.js"></script>
+    <script src="tools.js"></script>
+    <script src="io-timeline.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
